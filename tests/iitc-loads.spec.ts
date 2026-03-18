@@ -52,7 +52,7 @@ test.describe('IITC boot', () => {
     // Subsequent runs: fails if the page differs from the baseline.
     await expect(page).toHaveScreenshot('iitc-loaded.png', {
       fullPage: true,
-      maxDiffPixels: 200,
+      mask: [page.locator('#chatinput')],
     });
 
     await page.pause();
