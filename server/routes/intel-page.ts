@@ -3,7 +3,10 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 const FIXTURES_DIR = path.join(__dirname, '../fixtures');
-const PLUGINS_DIR = path.join(__dirname, '../../plugins');
+// IITC_PLUGINS_DIR is set by the CLI when staging plugins for a test run.
+// Falls back to the local plugins/ directory for standalone development use.
+const PLUGINS_DIR =
+  process.env.IITC_PLUGINS_DIR ?? path.join(__dirname, '../../plugins');
 
 const player = JSON.parse(
   fs.readFileSync(path.join(FIXTURES_DIR, 'player.json'), 'utf8')

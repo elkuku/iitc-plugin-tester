@@ -21,7 +21,7 @@ test.describe('IITC boot', () => {
     });
 
     // Navigate to the mock intel page
-    await page.goto('http://localhost:3000/');
+    await page.goto('/');
 
     // Wait for IITC to fully boot — the test plugin sets this attribute
     // in the iitcLoaded hook

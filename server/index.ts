@@ -6,16 +6,20 @@ import apiRouter from './routes/api';
 const app = express();
 const PORT = parseInt(process.env.PORT || '3000', 10);
 
+// When installed as a package, IITC_DIR points to the consumer's iitc/ directory.
+// Falls back to ./iitc relative to the process working directory.
+const iitcDir = process.env.IITC_DIR ?? path.join(process.cwd(), 'iitc');
+
 app.use(express.json());
 
 // Serve the mock intel page
 app.get('/', serveIntelPage);
 
 // Serve the IITC built script
-app.use('/iitc', express.static(path.join(__dirname, '../iitc')));
+app.use('/iitc', express.static(iitcDir));
 
-// Serve plugins
-app.use('/plugin', express.static(path.join(__dirname, '../plugins')));
+// Serve plugins (static; primarily for debugging — plugins are also inlined by serveIntelPage)
+app.use('/plugin', express.static(process.env.IITC_PLUGINS_DIR ?? path.join(__dirname, '../plugins')));
 
 // Mock Ingress API endpoints
 app.use('/r', apiRouter);

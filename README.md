@@ -21,16 +21,330 @@ This project provides all of that as local mocks:
 | `server/routes/intel-page.ts` | Serves a fake `intel.ingress.com` HTML page with mock globals and inline plugin code |
 | `server/routes/api.ts` | Handles `POST /r/*` Ingress API calls with fixture data |
 | `server/fixtures/` | JSON responses for game score, entities, player data |
-| `iitc/total-conversion-build.js` | The IITC built script (downloaded from the official release) |
-| `plugins/` | Plugin files to test — auto-embedded into the page at boot |
+| `iitc/total-conversion-build.js` | The IITC built script (downloaded from the official release, not included) |
+| `plugins/` | Plugin files — auto-embedded into the page at boot |
 | `tests/helpers/iitc-page.ts` | Playwright route interceptions for tiles and fonts |
-| `tests/iitc-loads.spec.ts` | The test suite |
+| `tests/iitc-loads.spec.ts` | Built-in boot verification test |
 
 ### Non-obvious detail: plugin injection
 
-IITC replaces `document.body` during boot. Any `<script src>` tags placed after the IITC script in the HTML end up inserted into the now-detached old body node, which browsers refuse to execute. To work around this, the server reads every `.js` file from `plugins/` and embeds the code **inline** in a `<script>` block that runs *before* the IITC script. Each plugin pushes its `setup()` function onto `window.bootPlugins`, and IITC's `boot()` calls them once it is fully initialised.
+IITC replaces `document.body` during boot. Any `<script src>` tags placed after the IITC script in the HTML end up inserted into the now-detached old body node, which browsers refuse to execute. To work around this, the server reads every `.js` file from the plugins directory and embeds the code **inline** in a `<script>` block that runs *before* the IITC script. Each plugin pushes its `setup()` function onto `window.bootPlugins`, and IITC's `boot()` calls them once it is fully initialised.
 
-## Setup
+---
+
+## Usage as an installable package (recommended for CI)
+
+### 1. Install
+
+```bash
+npm install --save-dev iitc-kuku-plugin-tester @playwright/test
+npx playwright install chromium
+```
+
+### 2. Provide the IITC built script
+
+The IITC script is **not** bundled. See [Downloading the IITC script](#downloading-the-iitc-script) below for how to get it in CI or locally.
+
+### 3. Run
+
+```bash
+npx iitc-plugin-tester --plugin dist/my-plugin.js
+```
+
+The CLI:
+1. Stages the plugin (and any declared dependencies) into a temporary directory in the correct load order
+2. Starts the mock Express server
+3. Runs Playwright against it
+4. Cleans up
+
+### CLI options
+
+| Option | Description |
+|---|---|
+| `--plugin <path>` | **Required.** Path to the plugin file under test |
+| `--dep <path>` | A dependency plugin to load before the plugin under test. Repeatable. |
+| `--iitc-version <ver>` | Auto-download this IITC release and test against it. Repeatable. |
+| `--iitc-dir <path>` | Use a pre-downloaded IITC directory. Repeatable. |
+| `--cache-dir <path>` | Where to cache downloaded IITC scripts (default: `~/.cache/iitc-kuku-plugin-tester`) |
+| `--port <number>` | Server port (default: `3000`) |
+| `--` | Everything after `--` is forwarded to Playwright (e.g. `-- --headed`) |
+
+When `--iitc-version` or `--iitc-dir` are given more than once, the full test suite is run once per version and the process exits non-zero if any version fails.
+
+Examples:
+
+```bash
+# Basic — uses ./iitc/total-conversion-build.js
+npx iitc-plugin-tester --plugin dist/my-plugin.js
+
+# Auto-download a specific version
+npx iitc-plugin-tester --plugin dist/my-plugin.js --iitc-version 0.42.2
+
+# Test against multiple versions (downloaded automatically and cached)
+npx iitc-plugin-tester --plugin dist/my-plugin.js \
+  --iitc-version 0.42.2 \
+  --iitc-version 0.43.0
+
+# Pre-downloaded directories
+npx iitc-plugin-tester --plugin dist/my-plugin.js \
+  --iitc-dir vendor/iitc-0.42.2 \
+  --iitc-dir vendor/iitc-0.43.0
+
+# With dependencies
+npx iitc-plugin-tester --plugin dist/my-plugin.js \
+  --dep node_modules/iitc-plugin-lib/dist/lib.js
+
+# Run headed for debugging
+npx iitc-plugin-tester --plugin dist/my-plugin.js -- --headed
+```
+
+### Config file
+
+Instead of (or in addition to) CLI flags, create `iitc-tester.config.json` in your project root:
+
+```json
+{
+  "plugin": "./dist/my-plugin.js",
+  "dependencies": [
+    "./node_modules/iitc-plugin-lib/dist/lib.js"
+  ],
+  "iitcVersions": ["0.42.2", "0.43.0"]
+}
+```
+
+CLI flags take precedence over the config file.
+
+All IITC version fields are mutually exclusive; precedence is `iitcVersions` > `iitcDirs` > `iitcDir`.
+
+### Declaring plugin dependencies
+
+If your plugin requires other IITC plugins to be loaded first, list them under `dependencies`. They are staged and loaded in declaration order, before the plugin under test:
+
+```
+load order: dep[0] → dep[1] → … → your plugin → test-plugin.js (boot signal)
+```
+
+### Downloading the IITC script
+
+IITC releases are published on GitHub: [IITC-CE/ingress-intel-total-conversion/releases](https://github.com/IITC-CE/ingress-intel-total-conversion/releases). Each release ZIP contains `total-conversion-build.user.js`.
+
+#### Auto-download (easiest)
+
+Pass `--iitc-version` and the CLI downloads, extracts, and caches the release automatically:
+
+```bash
+npx iitc-plugin-tester --plugin dist/my-plugin.js --iitc-version 0.42.2
+```
+
+Downloaded scripts are cached in `~/.cache/iitc-kuku-plugin-tester/<version>/` so subsequent runs are instant. Override with `--cache-dir` or `IITC_CACHE_DIR`.
+
+The steps below are for cases where you prefer to manage the download yourself (e.g. to pre-warm a CI layer cache keyed to a Docker image).
+
+#### Pin a specific version (recommended for reproducible builds)
+
+```bash
+IITC_VERSION=0.42.2
+mkdir -p iitc
+curl -sSL "https://github.com/IITC-CE/ingress-intel-total-conversion/releases/download/${IITC_VERSION}/release-${IITC_VERSION}.zip" \
+  | python3 -c "import sys,zipfile,io; z=zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())); sys.stdout.buffer.write(z.read('total-conversion-build.user.js'))" \
+  > iitc/total-conversion-build.js
+```
+
+Or with `unzip` if you prefer to download first:
+
+```bash
+IITC_VERSION=0.42.2
+curl -sSLo /tmp/iitc.zip \
+  "https://github.com/IITC-CE/ingress-intel-total-conversion/releases/download/${IITC_VERSION}/release-${IITC_VERSION}.zip"
+mkdir -p iitc
+unzip -p /tmp/iitc.zip total-conversion-build.user.js > iitc/total-conversion-build.js
+```
+
+#### Always use the latest release
+
+```bash
+mkdir -p iitc
+curl -sSL "https://github.com/IITC-CE/ingress-intel-total-conversion/releases/latest/download/total-conversion-build.user.js" \
+  > iitc/total-conversion-build.js
+```
+
+> **Note:** Check the [releases page](https://github.com/IITC-CE/ingress-intel-total-conversion/releases/latest) to confirm the direct-download asset name, as it may vary between releases. If the asset is only available inside a ZIP, use the pinned-version approach above.
+
+#### Using the `gh` CLI
+
+```bash
+IITC_VERSION=0.42.2
+mkdir -p iitc
+gh release download "${IITC_VERSION}" \
+  --repo IITC-CE/ingress-intel-total-conversion \
+  --pattern "release-${IITC_VERSION}.zip" \
+  --output /tmp/iitc.zip
+unzip -p /tmp/iitc.zip total-conversion-build.user.js > iitc/total-conversion-build.js
+```
+
+#### Cache it in CI
+
+Downloading on every run is slow. Cache the result by IITC version:
+
+```yaml
+- name: Cache IITC script
+  uses: actions/cache@v4
+  with:
+    path: iitc/
+    key: iitc-${{ env.IITC_VERSION }}
+```
+
+### Typical CI workflow (GitHub Actions)
+
+#### Single version — auto-download
+
+The simplest setup. The CLI downloads and caches the IITC script automatically.
+
+```yaml
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Cache downloaded IITC scripts
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/iitc-kuku-plugin-tester
+          key: iitc-0.42.2
+
+      - name: Build plugin
+        run: npm run build
+
+      - name: Test plugin
+        run: npx iitc-plugin-tester --plugin dist/my-plugin.js --iitc-version 0.42.2
+```
+
+#### Matrix — multiple IITC versions
+
+Run the full suite against every version in parallel. Each job tests one version; the matrix entry is used as both the version string and the cache key.
+
+```yaml
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        iitc-version: ["0.42.2", "0.43.0"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Cache downloaded IITC scripts
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/iitc-kuku-plugin-tester
+          key: iitc-${{ matrix.iitc-version }}
+
+      - name: Build plugin
+        run: npm run build
+
+      - name: Test plugin against IITC ${{ matrix.iitc-version }}
+        run: npx iitc-plugin-tester --plugin dist/my-plugin.js --iitc-version ${{ matrix.iitc-version }}
+```
+
+#### Single version — manual download (pre-warm image cache)
+
+Use this if you want the IITC script baked into a Docker layer or cached separately from the plugin tester's own cache.
+
+```yaml
+env:
+  IITC_VERSION: 0.42.2
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Cache IITC script
+        uses: actions/cache@v4
+        with:
+          path: iitc/
+          key: iitc-${{ env.IITC_VERSION }}
+
+      - name: Download IITC script
+        run: |
+          mkdir -p iitc
+          curl -sSLo /tmp/iitc.zip \
+            "https://github.com/IITC-CE/ingress-intel-total-conversion/releases/download/${{ env.IITC_VERSION }}/release-${{ env.IITC_VERSION }}.zip"
+          unzip -p /tmp/iitc.zip total-conversion-build.user.js > iitc/total-conversion-build.js
+
+      - name: Build plugin
+        run: npm run build
+
+      - name: Test plugin
+        run: npx iitc-plugin-tester --plugin dist/my-plugin.js
+```
+
+### Writing your own tests
+
+The built-in test verifies IITC boots with your plugin loaded. To add plugin-specific assertions, pass extra Playwright arguments pointing to your own test directory:
+
+```bash
+npx iitc-plugin-tester --plugin dist/my-plugin.js -- --test-dir tests/
+```
+
+Your tests use the standard Playwright API. Wait for `[data-iitc-fully-loaded="true"]` before asserting anything — it is the reliable signal that IITC and all plugins have finished booting:
+
+```typescript
+import { test, expect } from '@playwright/test';
+import { setupIITCRoutes, suppressIITCDialogs } from 'iitc-kuku-plugin-tester/tests/helpers/iitc-page';
+
+test('my plugin renders a button', async ({ page }) => {
+  await page.addInitScript(suppressIITCDialogs);
+  await setupIITCRoutes(page);
+  await page.goto('/');
+
+  await page.waitForSelector('[data-iitc-fully-loaded="true"]', { timeout: 20000 });
+
+  await expect(page.locator('#my-plugin-button')).toBeVisible();
+  await page.screenshot({ path: 'screenshots/my-plugin.png' });
+});
+```
+
+---
+
+## Local development (working on this package)
 
 **Prerequisites:** Node.js 18+
 
@@ -39,37 +353,20 @@ npm install
 npx playwright install chromium
 ```
 
-The IITC built script is included at `iitc/total-conversion-build.js` (v0.42.2). To upgrade it, download a newer release ZIP from [IITC releases](https://github.com/IITC-CE/ingress-intel-total-conversion/releases) and replace the file:
-
-```bash
-unzip -p release-X.Y.Z.zip total-conversion-build.user.js > iitc/total-conversion-build.js
-```
-
-## Running the tests
+Place the IITC built script at `iitc/total-conversion-build.js`.
 
 ```bash
 npm test                # headless
 npm run test:headed     # with a visible browser window
+npm run server          # start the mock server standalone on port 3000
+npx tsc --noEmit        # type-check
 ```
 
-The Playwright `webServer` config automatically starts and stops the Express server for each test run.
+Drop additional plugin `.js` files into `plugins/` and they are automatically embedded into the page at boot.
 
-Screenshots are saved to `screenshots/`.
+### Plugin file format
 
-## Testing your own plugin
-
-### 1. Drop the plugin file into `plugins/`
-
-```
-plugins/
-  my-plugin.js
-```
-
-Every `.js` file in that directory is automatically embedded into the page at boot. You can have multiple plugins loaded at once.
-
-> The plugin file must follow the standard IITC plugin pattern: an IIFE that pushes a `setup` function onto `window.bootPlugins`. The self-injection wrapper (`document.createElement('script')`) used in userscript environments is **not needed** here — the file already runs in page context.
-
-Minimal plugin skeleton:
+Plugins must be IIFEs that push a `setup` function onto `window.bootPlugins`. The userscript self-injection wrapper (`document.createElement('script')`) is **not needed** — files already run in page context.
 
 ```javascript
 (function () {
@@ -77,8 +374,7 @@ Minimal plugin skeleton:
   window.plugin.myPlugin = {};
 
   function setup() {
-    // your plugin code here — all IITC globals are available
-    // (window.map, window.addHook, window.dialog, etc.)
+    // All IITC globals available: window.map, window.addHook, window.dialog, etc.
   }
 
   setup.info = { pluginId: 'my-plugin' };
@@ -88,45 +384,18 @@ Minimal plugin skeleton:
 })();
 ```
 
-### 2. Write a test
-
-Add a spec file under `tests/`:
-
-```typescript
-import { test, expect } from '@playwright/test';
-import { setupIITCRoutes, suppressIITCDialogs } from './helpers/iitc-page';
-
-test('my plugin does something', async ({ page }) => {
-  await page.addInitScript(suppressIITCDialogs);
-  await setupIITCRoutes(page);
-
-  await page.goto('http://localhost:3000/');
-
-  // Wait for IITC to fully boot
-  await page.waitForSelector('[data-iitc-fully-loaded="true"]', { timeout: 20000 });
-
-  // Assert something your plugin does
-  await expect(page.locator('#my-plugin-button')).toBeVisible();
-
-  // Take a screenshot
-  await page.screenshot({ path: 'screenshots/my-plugin.png' });
-});
-```
-
-The attribute `data-iitc-fully-loaded="true"` is set on `document.body` by `test-plugin.js` inside the `iitcLoaded` hook. It is the reliable signal that IITC and all plugins have finished booting.
-
-### 3. Customise mock data
+### Customising mock data
 
 | File | What to change |
 |---|---|
 | `server/fixtures/player.json` | Player nickname, team (`RESISTANCE` / `ENLIGHTENED`), level, AP |
-| `server/fixtures/entities.json` | Add portal/link/field data to populate the map |
+| `server/fixtures/entities.json` | Portal/link/field data to populate the map |
 | `server/fixtures/gameScore.json` | Enlightened / Resistance MindUnit scores |
 | `server/routes/api.ts` | Add handlers for any other `POST /r/*` endpoints your plugin calls |
 
-### 4. Mock additional network requests
+### Mocking additional network requests
 
-`tests/helpers/iitc-page.ts` contains the Playwright route interceptions. Add more `page.route()` calls there if your plugin fetches external URLs:
+`tests/helpers/iitc-page.ts` contains the Playwright route interceptions. Add more `page.route()` calls there for external URLs your plugin fetches:
 
 ```typescript
 await page.route(/my-external-api\.com/, (route) =>
@@ -134,17 +403,25 @@ await page.route(/my-external-api\.com/, (route) =>
 );
 ```
 
+---
+
 ## Project structure
 
 ```
 iitc-kuku-plugin-tester/
-├── iitc/
-│   └── total-conversion-build.js   # IITC built script (from official release)
+├── bin/
+│   └── iitc-plugin-tester.js       # CLI entry point
+├── src/
+│   ├── config.ts                   # Config loading (file + CLI args)
+│   ├── setup.ts                    # Plugin staging (temp dir)
+│   └── cli.ts                      # CLI logic
+├── iitc/                           # IITC built script (not included — provide your own)
+│   └── total-conversion-build.js
 ├── plugins/
-│   └── test-plugin.js              # Example: sets DOM attributes + opens a dialog
-├── screenshots/                    # Output screenshots
+│   └── test-plugin.js              # Built-in boot-signal plugin (always loaded last)
 ├── server/
-│   ├── index.ts                    # Express entry point (port 3000)
+│   ├── index.ts                    # Express entry point
+│   ├── start.js                    # Plain-JS launcher (used by playwright webServer)
 │   ├── fixtures/
 │   │   ├── player.json
 │   │   ├── gameScore.json
@@ -154,8 +431,9 @@ iitc-kuku-plugin-tester/
 │       └── api.ts                  # Mock POST /r/* endpoints
 ├── tests/
 │   ├── helpers/
-│   │   └── iitc-page.ts            # Shared route interceptors
-│   └── iitc-loads.spec.ts          # Main test
+│   │   └── iitc-page.ts            # Shared route interceptors + dialog suppressor
+│   └── iitc-loads.spec.ts          # Built-in boot verification test
+├── iitc-tester.config.json         # (create in your project, not here)
 ├── playwright.config.ts
 └── tsconfig.json
 ```
