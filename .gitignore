@@ -13,3 +13,7 @@ screenshots/
 
 # IITC built script (downloaded from releases, not committed)
 iitc/
+
+# Claude Code
+.claude/
+memory/
