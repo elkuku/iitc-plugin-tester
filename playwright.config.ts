@@ -7,6 +7,8 @@ const port = parseInt(process.env.PORT || '3000', 10);
 
 export default defineConfig({
   testDir: path.join(packageDir, 'tests'),
+  snapshotDir: path.join(packageDir, 'tests/screenshots'),
+  snapshotPathTemplate: '{snapshotDir}/{arg}{ext}',
   fullyParallel: false,
   reporter: [['html', { outputFolder: 'playwright-report', open: 'never' }], ['list']],
   use: {

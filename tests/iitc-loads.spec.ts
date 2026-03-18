@@ -47,12 +47,14 @@ test.describe('IITC boot', () => {
     await expect(dialog).toBeVisible();
     await expect(dialog.locator('p')).toHaveText('hello world');
 
-    // Take a screenshot with the dialog visible
-    await page.screenshot({
-      path: 'screenshots/iitc-loaded.png',
+    // Compare the page against the stored baseline screenshot.
+    // First run (or after --update-snapshots): creates tests/screenshots/iitc-loaded.png
+    // Subsequent runs: fails if the page differs from the baseline.
+    await expect(page).toHaveScreenshot('iitc-loaded.png', {
       fullPage: true,
+      maxDiffPixels: 200,
     });
 
-    console.log('Screenshot saved to screenshots/iitc-loaded.png');
+    await page.pause();
   });
 });

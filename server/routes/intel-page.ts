@@ -3,24 +3,46 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 const FIXTURES_DIR = path.join(__dirname, '../fixtures');
-// IITC_PLUGINS_DIR is set by the CLI when staging plugins for a test run.
-// Falls back to the local plugins/ directory for standalone development use.
+// IITC_PLUGINS_DIR is set by the CLI when staging plugins for a test run
+// (the CLI already includes test-plugin.js in the staged directory).
+// Without it we fall back to the local plugins/ directory (dev use).
 const PLUGINS_DIR =
-  process.env.IITC_PLUGINS_DIR ?? path.join(__dirname, '../../plugins');
+  process.env.IITC_PLUGINS_DIR ?? path.join(process.cwd(), 'plugins');
+
+// When not running via the CLI the test-plugin must be appended here so the
+// boot-signal attribute is always set regardless of what's in plugins/.
+const BUILTIN_TEST_PLUGIN = process.env.IITC_PLUGINS_DIR
+  ? null
+  : path.join(__dirname, '../../tests/test-plugin.js');
 
 const player = JSON.parse(
   fs.readFileSync(path.join(FIXTURES_DIR, 'player.json'), 'utf8')
 );
 
-/** Read all plugin files from the plugins directory and return their contents. */
+/** Read all plugin files and return their contents as a single JS string. */
 function loadPlugins(): string {
-  if (!fs.existsSync(PLUGINS_DIR)) return '';
-  const files = fs.readdirSync(PLUGINS_DIR).filter((f) => f.endsWith('.js'));
-  return files
-    .map((f) => {
-      const content = fs.readFileSync(path.join(PLUGINS_DIR, f), 'utf8');
-      return `// === plugin: ${f} ===\n${content}`;
-    })
+  const entries: Array<{ name: string; content: string }> = [];
+
+  if (fs.existsSync(PLUGINS_DIR)) {
+    fs.readdirSync(PLUGINS_DIR)
+      .filter((f) => f.endsWith('.js'))
+      .forEach((f) => {
+        entries.push({
+          name: f,
+          content: fs.readFileSync(path.join(PLUGINS_DIR, f), 'utf8'),
+        });
+      });
+  }
+
+  if (BUILTIN_TEST_PLUGIN && fs.existsSync(BUILTIN_TEST_PLUGIN)) {
+    entries.push({
+      name: path.basename(BUILTIN_TEST_PLUGIN),
+      content: fs.readFileSync(BUILTIN_TEST_PLUGIN, 'utf8'),
+    });
+  }
+
+  return entries
+    .map(({ name, content }) => `// === plugin: ${name} ===\n${content}`)
     .join('\n\n');
 }
 

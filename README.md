@@ -2,7 +2,7 @@
 
 A test harness for [IITC (Ingress Intel Total Conversion)](https://github.com/IITC-CE/ingress-intel-total-conversion) plugins. It boots IITC in a real headless Chromium browser and lets you assert plugin behaviour and take screenshots — without needing a Niantic account or internet access.
 
-![screenshot](screenshots/iitc-loaded.png)
+![screenshot](tests/screenshots/iitc-loaded.png)
 
 ## How it works
 
@@ -22,9 +22,11 @@ This project provides all of that as local mocks:
 | `server/routes/api.ts` | Handles `POST /r/*` Ingress API calls with fixture data |
 | `server/fixtures/` | JSON responses for game score, entities, player data |
 | `iitc/total-conversion-build.js` | The IITC built script (downloaded from the official release, not included) |
-| `plugins/` | Plugin files — auto-embedded into the page at boot |
+| `plugins/` | Drop plugin `.js` files here for standalone development — auto-embedded at boot |
+| `tests/test-plugin.js` | Built-in boot-signal plugin (sets `data-iitc-fully-loaded`, always loaded last) |
 | `tests/helpers/iitc-page.ts` | Playwright route interceptions for tiles and fonts |
-| `tests/iitc-loads.spec.ts` | Built-in boot verification test |
+| `tests/iitc-loads.spec.ts` | Built-in boot verification test with visual screenshot comparison |
+| `tests/screenshots/iitc-loaded.png` | Baseline screenshot for visual regression |
 
 ### Non-obvious detail: plugin injection
 
@@ -338,8 +340,25 @@ test('my plugin renders a button', async ({ page }) => {
   await page.waitForSelector('[data-iitc-fully-loaded="true"]', { timeout: 20000 });
 
   await expect(page.locator('#my-plugin-button')).toBeVisible();
-  await page.screenshot({ path: 'screenshots/my-plugin.png' });
+
+  // Visual regression: compare against a stored baseline.
+  // First run (or --update-snapshots) creates the baseline; subsequent runs
+  // fail if the page differs beyond the allowed pixel tolerance.
+  await expect(page).toHaveScreenshot('my-plugin.png', {
+    fullPage: true,
+    maxDiffPixels: 200,   // allow minor tile-rendering jitter
+  });
 });
+```
+
+#### Visual regression baseline
+
+The built-in test stores its baseline at `tests/screenshots/iitc-loaded.png`. Commit this file so CI can compare against it.
+
+To create or refresh a baseline after an intentional UI change:
+
+```bash
+npx playwright test --update-snapshots
 ```
 
 ---
@@ -356,13 +375,14 @@ npx playwright install chromium
 Place the IITC built script at `iitc/total-conversion-build.js`.
 
 ```bash
-npm test                # headless
-npm run test:headed     # with a visible browser window
-npm run server          # start the mock server standalone on port 3000
-npx tsc --noEmit        # type-check
+npm test                          # headless
+npm run test:headed               # with a visible browser window
+npm run server                    # start the mock server standalone on port 3000
+npx tsc --noEmit                  # type-check
+npx playwright test --update-snapshots   # refresh the baseline screenshot
 ```
 
-Drop additional plugin `.js` files into `plugins/` and they are automatically embedded into the page at boot.
+Drop additional plugin `.js` files into `plugins/` and they are automatically embedded into the page at boot alongside the built-in `tests/test-plugin.js`.
 
 ### Plugin file format
 
@@ -414,11 +434,11 @@ iitc-kuku-plugin-tester/
 ├── src/
 │   ├── config.ts                   # Config loading (file + CLI args)
 │   ├── setup.ts                    # Plugin staging (temp dir)
-│   └── cli.ts                      # CLI logic
+│   ├── cli.ts                      # CLI logic
+│   └── download.ts                 # IITC release downloader + cache
 ├── iitc/                           # IITC built script (not included — provide your own)
 │   └── total-conversion-build.js
-├── plugins/
-│   └── test-plugin.js              # Built-in boot-signal plugin (always loaded last)
+├── plugins/                        # Drop .js files here for standalone dev use
 ├── server/
 │   ├── index.ts                    # Express entry point
 │   ├── start.js                    # Plain-JS launcher (used by playwright webServer)
@@ -432,7 +452,10 @@ iitc-kuku-plugin-tester/
 ├── tests/
 │   ├── helpers/
 │   │   └── iitc-page.ts            # Shared route interceptors + dialog suppressor
-│   └── iitc-loads.spec.ts          # Built-in boot verification test
+│   ├── screenshots/
+│   │   └── iitc-loaded.png         # Baseline screenshot for visual regression
+│   ├── test-plugin.js              # Boot-signal plugin (always loaded last by the harness)
+│   └── iitc-loads.spec.ts          # Built-in boot + visual regression test
 ├── iitc-tester.config.json         # (create in your project, not here)
 ├── playwright.config.ts
 └── tsconfig.json

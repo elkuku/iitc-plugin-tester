@@ -19,7 +19,7 @@ app.get('/', serveIntelPage);
 app.use('/iitc', express.static(iitcDir));
 
 // Serve plugins (static; primarily for debugging — plugins are also inlined by serveIntelPage)
-app.use('/plugin', express.static(process.env.IITC_PLUGINS_DIR ?? path.join(__dirname, '../plugins')));
+app.use('/plugin', express.static(process.env.IITC_PLUGINS_DIR ?? path.join(process.cwd(), 'plugins')));
 
 // Mock Ingress API endpoints
 app.use('/r', apiRouter);

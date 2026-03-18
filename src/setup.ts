@@ -3,7 +3,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { TesterConfig } from './config';
 
-const BUILTIN_PLUGINS_DIR = path.join(__dirname, '../plugins');
+const TEST_PLUGIN_PATH = path.join(__dirname, '../tests/test-plugin.js');
 
 /**
  * Stages all plugins into a temp directory in load order:
@@ -38,7 +38,7 @@ export function setupPlugins(config: TesterConfig): string {
   });
 
   copies.push({
-    src: path.join(BUILTIN_PLUGINS_DIR, 'test-plugin.js'),
+    src: TEST_PLUGIN_PATH,
     dest: path.join(tmpDir, 'zz_test-plugin.js'),
   });
 

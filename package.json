@@ -10,7 +10,6 @@
     "src/",
     "server/",
     "tests/",
-    "plugins/",
     "playwright.config.ts",
     "tsconfig.json"
   ],
