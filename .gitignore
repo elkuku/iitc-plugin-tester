@@ -1,0 +1,15 @@
+# Dependencies
+node_modules/
+
+# TypeScript build output
+dist/
+
+# Playwright
+playwright-report/
+test-results/
+
+# Screenshots (generated output)
+screenshots/
+
+# IITC built script (downloaded from releases, not committed)
+iitc/
