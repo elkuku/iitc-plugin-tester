@@ -460,3 +460,9 @@ iitc-kuku-plugin-tester/
 ├── playwright.config.ts
 └── tsconfig.json
 ```
+
+---
+
+## License
+
+[WTFPL](http://www.wtfpl.net/)
