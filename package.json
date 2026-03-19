@@ -8,13 +8,18 @@
   },
   "files": [
     "bin/",
-    "src/",
+    "dist/",
     "server/",
     "tests/",
     "playwright.config.ts",
     "tsconfig.json"
   ],
+  "exports": {
+    "./tests/helpers/iitc-page": "./dist/tests/helpers/iitc-page.js",
+    "./tests/test-plugin.js": "./tests/test-plugin.js"
+  },
   "scripts": {
+    "build": "tsc",
     "test": "playwright test",
     "test:headed": "playwright test --headed",
     "server": "ts-node server/index.ts"
