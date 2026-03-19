@@ -2,8 +2,9 @@
   "name": "iitc-kuku-plugin-tester",
   "version": "1.0.0",
   "description": "Test environment for IITC plugins",
+  "license": "WTFPL",
   "bin": {
-    "iitc-plugin-tester": "./bin/iitc-plugin-tester.js"
+    "iitc-plugin-tester": "bin/iitc-plugin-tester.js"
   },
   "files": [
     "bin/",
