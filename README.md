@@ -1,6 +1,6 @@
 # IITC Plugin Tester
 
-A test harness for [IITC (Ingress Intel Total Conversion)](https://github.com/IITC-CE/ingress-intel-total-conversion) plugins. It boots IITC in a real headless Chromium browser and lets you assert plugin behaviour and take screenshots — without needing a Niantic account or internet access.
+A test harness for [IITC (Ingress Intel Total Conversion)](https://github.com/IITC-CE/ingress-intel-total-conversion) plugins. It boots IITC in a real headless Chromium browser and lets you assert plugin behaviour and take screenshots without needing a Niantic account or internet access.
 
 ![screenshot](tests/screenshots/iitc-loaded.png)
 
@@ -20,17 +20,82 @@ This project provides all of that as local mocks:
 | `server/index.ts` | Express server on `localhost:3000` |
 | `server/routes/intel-page.ts` | Serves a fake `intel.ingress.com` HTML page with mock globals and inline plugin code |
 | `server/routes/api.ts` | Handles `POST /r/*` Ingress API calls with fixture data |
-| `server/fixtures/` | JSON responses for game score, entities, player data |
+| `server/routes/tiles.ts` | Serves pre-fetched OSM map tiles from `server/fixtures/tiles/`; returns a blank tile for any uncached request |
+| `server/fixtures/` | JSON responses for game score, entities, and player data; pre-fetched PNG tiles |
 | `iitc/total-conversion-build.js` | The IITC built script (downloaded from the official release, not included) |
-| `plugins/` | Drop plugin `.js` files here for standalone development — auto-embedded at boot |
+| `plugins/` | Drop plugin `.js` files here for standalone development -- auto-embedded at boot |
 | `tests/test-plugin.js` | Built-in boot-signal plugin (sets `data-iitc-fully-loaded`, always loaded last) |
 | `tests/helpers/iitc-page.ts` | Playwright route interceptions for tiles and fonts |
 | `tests/iitc-loads.spec.ts` | Built-in boot verification test with visual screenshot comparison |
+| `tests/entities.spec.ts` | Built-in test verifying fake portals, links, and fields for all factions |
 | `tests/screenshots/iitc-loaded.png` | Baseline screenshot for visual regression |
+| `scripts/fetch-tiles.js` | One-time script to download and cache OSM tiles for the screenshot area |
 
 ### Non-obvious detail: plugin injection
 
 IITC replaces `document.body` during boot. Any `<script src>` tags placed after the IITC script in the HTML end up inserted into the now-detached old body node, which browsers refuse to execute. To work around this, the server reads every `.js` file from the plugins directory and embeds the code **inline** in a `<script>` block that runs *before* the IITC script. Each plugin pushes its `setup()` function onto `window.bootPlugins`, and IITC's `boot()` calls them once it is fully initialised.
+
+### Map tiles
+
+Map tiles are served from `server/fixtures/tiles/{z}/{x}/{y}.png`. These are real OSM tiles pre-fetched for the default screenshot area (zoom 15, centre 51.5068/-0.1278). Any tile request outside the cached set receives a blank transparent PNG so tests never make real network requests.
+
+To refresh the tile cache after changing the map centre or zoom level:
+
+```bash
+node scripts/fetch-tiles.js
+```
+
+---
+
+## Quick start (local plugin development)
+
+### 1. Install
+
+```bash
+npm install --save-dev iitc-kuku-plugin-tester @playwright/test
+npx playwright install chromium
+```
+
+### 2. Download the IITC script
+
+```bash
+IITC_VERSION=0.42.2
+mkdir -p iitc
+curl -sSLo /tmp/iitc.zip \
+  "https://github.com/IITC-CE/ingress-intel-total-conversion/releases/download/${IITC_VERSION}/release-${IITC_VERSION}.zip"
+unzip -p /tmp/iitc.zip total-conversion-build.user.js > iitc/total-conversion-build.js
+```
+
+Or let the CLI download it for you (see `--iitc-version` below).
+
+### 3. Run against your plugin
+
+```bash
+# Headless
+npx iitc-plugin-tester --plugin dist/my-plugin.js
+
+# With a visible browser window
+npx iitc-plugin-tester --plugin dist/my-plugin.js -- --headed
+
+# Auto-download a specific IITC version
+npx iitc-plugin-tester --plugin dist/my-plugin.js --iitc-version 0.42.2
+```
+
+The command prints a Playwright summary. A Playwright HTML report is written to `playwright-report/` and can be opened with:
+
+```bash
+npx playwright show-report
+```
+
+### 4. Update the screenshot baseline
+
+On the first run (or after an intentional visual change) the baseline screenshot does not exist yet and the visual test will fail. Regenerate it with:
+
+```bash
+npx iitc-plugin-tester --plugin dist/my-plugin.js -- --update-snapshots
+```
+
+Commit the resulting `tests/screenshots/iitc-loaded.png` alongside your plugin.
 
 ---
 
@@ -76,7 +141,7 @@ When `--iitc-version` or `--iitc-dir` are given more than once, the full test su
 Examples:
 
 ```bash
-# Basic — uses ./iitc/total-conversion-build.js
+# Basic -- uses ./iitc/total-conversion-build.js
 npx iitc-plugin-tester --plugin dist/my-plugin.js
 
 # Auto-download a specific version
@@ -123,7 +188,7 @@ All IITC version fields are mutually exclusive; precedence is `iitcVersions` > `
 If your plugin requires other IITC plugins to be loaded first, list them under `dependencies`. They are staged and loaded in declaration order, before the plugin under test:
 
 ```
-load order: dep[0] → dep[1] → … → your plugin → test-plugin.js (boot signal)
+load order: dep[0] -> dep[1] -> ... -> your plugin -> test-plugin.js (boot signal)
 ```
 
 ### Downloading the IITC script
@@ -198,7 +263,7 @@ Downloading on every run is slow. Cache the result by IITC version:
 
 ### Typical CI workflow (GitHub Actions)
 
-#### Single version — auto-download
+#### Single version -- auto-download
 
 The simplest setup. The CLI downloads and caches the IITC script automatically.
 
@@ -233,7 +298,7 @@ jobs:
         run: npx iitc-plugin-tester --plugin dist/my-plugin.js --iitc-version 0.42.2
 ```
 
-#### Matrix — multiple IITC versions
+#### Matrix -- multiple IITC versions
 
 Run the full suite against every version in parallel. Each job tests one version; the matrix entry is used as both the version string and the cache key.
 
@@ -273,7 +338,7 @@ jobs:
         run: npx iitc-plugin-tester --plugin dist/my-plugin.js --iitc-version ${{ matrix.iitc-version }}
 ```
 
-#### Single version — manual download (pre-warm image cache)
+#### Single version -- manual download (pre-warm image cache)
 
 Use this if you want the IITC script baked into a Docker layer or cached separately from the plugin tester's own cache.
 
@@ -326,7 +391,7 @@ The built-in test verifies IITC boots with your plugin loaded. To add plugin-spe
 npx iitc-plugin-tester --plugin dist/my-plugin.js -- --test-dir tests/
 ```
 
-Your tests use the standard Playwright API. Wait for `[data-iitc-fully-loaded="true"]` before asserting anything — it is the reliable signal that IITC and all plugins have finished booting:
+Your tests use the standard Playwright API. Wait for `[data-iitc-fully-loaded="true"]` before asserting anything -- it is the reliable signal that IITC and all plugins have finished booting:
 
 ```typescript
 import { test, expect } from '@playwright/test';
@@ -345,8 +410,8 @@ test('my plugin renders a button', async ({ page }) => {
   // First run (or --update-snapshots) creates the baseline; subsequent runs
   // fail if the page differs beyond the allowed pixel tolerance.
   await expect(page).toHaveScreenshot('my-plugin.png', {
-    fullPage: true,
-    maxDiffPixels: 200,   // allow minor tile-rendering jitter
+    mask: [page.locator('#chatinput time')],  // mask the clock to avoid flakiness
+    maxDiffPixelRatio: 0.02,
   });
 });
 ```
@@ -380,13 +445,14 @@ npm run test:headed               # with a visible browser window
 npm run server                    # start the mock server standalone on port 3000
 npx tsc --noEmit                  # type-check
 npx playwright test --update-snapshots   # refresh the baseline screenshot
+node scripts/fetch-tiles.js       # re-download OSM tiles for the screenshot area
 ```
 
 Drop additional plugin `.js` files into `plugins/` and they are automatically embedded into the page at boot alongside the built-in `tests/test-plugin.js`.
 
 ### Plugin file format
 
-Plugins must be IIFEs that push a `setup` function onto `window.bootPlugins`. The userscript self-injection wrapper (`document.createElement('script')`) is **not needed** — files already run in page context.
+Plugins must be IIFEs that push a `setup` function onto `window.bootPlugins`. The userscript self-injection wrapper (`document.createElement('script')`) is **not needed** -- files already run in page context.
 
 ```javascript
 (function () {
@@ -411,6 +477,7 @@ Plugins must be IIFEs that push a `setup` function onto `window.bootPlugins`. Th
 | `server/fixtures/player.json` | Player nickname, team (`RESISTANCE` / `ENLIGHTENED`), level, AP |
 | `server/fixtures/entities.json` | Portal/link/field data to populate the map |
 | `server/fixtures/gameScore.json` | Enlightened / Resistance MindUnit scores |
+| `server/fixtures/tiles/` | Pre-fetched OSM tiles; run `node scripts/fetch-tiles.js` to repopulate |
 | `server/routes/api.ts` | Add handlers for any other `POST /r/*` endpoints your plugin calls |
 
 ### Mocking additional network requests
@@ -431,12 +498,14 @@ await page.route(/my-external-api\.com/, (route) =>
 iitc-kuku-plugin-tester/
 ├── bin/
 │   └── iitc-plugin-tester.js       # CLI entry point
+├── scripts/
+│   └── fetch-tiles.js              # Downloads OSM tiles for the screenshot area
 ├── src/
 │   ├── config.ts                   # Config loading (file + CLI args)
 │   ├── setup.ts                    # Plugin staging (temp dir)
 │   ├── cli.ts                      # CLI logic
 │   └── download.ts                 # IITC release downloader + cache
-├── iitc/                           # IITC built script (not included — provide your own)
+├── iitc/                           # IITC built script (not included -- provide your own)
 │   └── total-conversion-build.js
 ├── plugins/                        # Drop .js files here for standalone dev use
 ├── server/
@@ -445,17 +514,20 @@ iitc-kuku-plugin-tester/
 │   ├── fixtures/
 │   │   ├── player.json
 │   │   ├── gameScore.json
-│   │   └── entities.json
+│   │   ├── entities.json
+│   │   └── tiles/                  # Pre-fetched OSM tiles ({z}/{x}/{y}.png)
 │   └── routes/
 │       ├── intel-page.ts           # Mock intel.ingress.com HTML
-│       └── api.ts                  # Mock POST /r/* endpoints
+│       ├── api.ts                  # Mock POST /r/* endpoints
+│       └── tiles.ts                # Local tile server (fixtures or blank PNG)
 ├── tests/
 │   ├── helpers/
 │   │   └── iitc-page.ts            # Shared route interceptors + dialog suppressor
 │   ├── screenshots/
 │   │   └── iitc-loaded.png         # Baseline screenshot for visual regression
 │   ├── test-plugin.js              # Boot-signal plugin (always loaded last by the harness)
-│   └── iitc-loads.spec.ts          # Built-in boot + visual regression test
+│   ├── iitc-loads.spec.ts          # Built-in boot + visual regression test
+│   └── entities.spec.ts            # Verifies portals, links, and fields for all factions
 ├── iitc-tester.config.json         # (create in your project, not here)
 ├── playwright.config.ts
 └── tsconfig.json
