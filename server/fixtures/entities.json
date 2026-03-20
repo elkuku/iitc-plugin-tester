@@ -1,1 +1,109 @@
-{"result": {"map": {}}}
+[
+  ["a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1.16", 1700000000000,
+   ["p","R", 51508500,-130000, 5,100,8,
+    "https://commondatastorage.googleapis.com/fake.jpg", "Resistance HQ",
+    [], false, false, null, 1700000000000,
+    [null,null,null,null],
+    [["TestAgent",5,2500],["TestAgent",5,2500],["TestAgent",5,2500],["TestAgent",5,2500],
+     ["TestAgent",5,2500],["TestAgent",5,2500],["TestAgent",5,2500],["TestAgent",5,2500]],
+    "TestAgent", null]],
+
+  ["b2b2b2b2-b2b2-b2b2-b2b2-b2b2b2b2b2b2.16", 1700000000000,
+   ["p","R", 51509500,-127000, 3,80,3,
+    "https://commondatastorage.googleapis.com/fake.jpg", "Resistance Outpost",
+    [], false, false, null, 1700000000000,
+    [null,null,null,null],
+    [["TestAgent",3,1500],["TestAgent",3,1500],["TestAgent",3,1500],null,null,null,null,null],
+    "TestAgent", null]],
+
+  ["c3c3c3c3-c3c3-c3c3-c3c3-c3c3c3c3c3c3.16", 1700000000000,
+   ["p","R", 51507500,-125500, 2,60,2,
+    "https://commondatastorage.googleapis.com/fake.jpg", "Resistance Station",
+    [], false, false, null, 1700000000000,
+    [null,null,null,null],
+    [["TestAgent",2,1000],["TestAgent",2,1000],null,null,null,null,null,null],
+    "TestAgent", null]],
+
+  ["d4d4d4d4-d4d4-d4d4-d4d4-d4d4d4d4d4d4.16", 1700000000000,
+   ["e","R",
+    "a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1.16", 51508500,-130000,
+    "b2b2b2b2-b2b2-b2b2-b2b2-b2b2b2b2b2b2.16", 51509500,-127000]],
+
+  ["d5d5d5d5-d5d5-d5d5-d5d5-d5d5d5d5d5d5.16", 1700000000000,
+   ["e","R",
+    "b2b2b2b2-b2b2-b2b2-b2b2-b2b2b2b2b2b2.16", 51509500,-127000,
+    "c3c3c3c3-c3c3-c3c3-c3c3-c3c3c3c3c3c3.16", 51507500,-125500]],
+
+  ["d6d6d6d6-d6d6-d6d6-d6d6-d6d6d6d6d6d6.16", 1700000000000,
+   ["e","R",
+    "a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1.16", 51508500,-130000,
+    "c3c3c3c3-c3c3-c3c3-c3c3-c3c3c3c3c3c3.16", 51507500,-125500]],
+
+  ["f1f1f1f1-f1f1-f1f1-f1f1-f1f1f1f1f1f1.16", 1700000000000,
+   ["r","R", [
+     ["a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1.16", 51508500,-130000],
+     ["b2b2b2b2-b2b2-b2b2-b2b2-b2b2b2b2b2b2.16", 51509500,-127000],
+     ["c3c3c3c3-c3c3-c3c3-c3c3-c3c3c3c3c3c3.16", 51507500,-125500]]]],
+
+  ["e1e1e1e1-e1e1-e1e1-e1e1-e1e1e1e1e1e1.16", 1700000000000,
+   ["p","E", 51506000,-129000, 4,90,8,
+    "https://commondatastorage.googleapis.com/fake.jpg", "Enlightened Base",
+    [], false, false, null, 1700000000000,
+    [null,null,null,null],
+    [["GreenAgent",4,2000],["GreenAgent",4,2000],["GreenAgent",4,2000],["GreenAgent",4,2000],
+     ["GreenAgent",4,2000],["GreenAgent",4,2000],["GreenAgent",4,2000],["GreenAgent",4,2000]],
+    "GreenAgent", null]],
+
+  ["e2e2e2e2-e2e2-e2e2-e2e2-e2e2e2e2e2e2.16", 1700000000000,
+   ["p","E", 51504500,-126500, 2,70,2,
+    "https://commondatastorage.googleapis.com/fake.jpg", "Enlightened Hub",
+    [], false, false, null, 1700000000000,
+    [null,null,null,null],
+    [["GreenAgent",2,1000],["GreenAgent",2,1000],null,null,null,null,null,null],
+    "GreenAgent", null]],
+
+  ["e3e3e3e3-e3e3-e3e3-e3e3-e3e3e3e3e3e3.16", 1700000000000,
+   ["p","E", 51506500,-125000, 3,75,3,
+    "https://commondatastorage.googleapis.com/fake.jpg", "Enlightened Node",
+    [], false, false, null, 1700000000000,
+    [null,null,null,null],
+    [["GreenAgent",3,1500],["GreenAgent",3,1500],["GreenAgent",3,1500],null,null,null,null,null],
+    "GreenAgent", null]],
+
+  ["e4e4e4e4-e4e4-e4e4-e4e4-e4e4e4e4e4e4.16", 1700000000000,
+   ["e","E",
+    "e1e1e1e1-e1e1-e1e1-e1e1-e1e1e1e1e1e1.16", 51506000,-129000,
+    "e2e2e2e2-e2e2-e2e2-e2e2-e2e2e2e2e2e2.16", 51504500,-126500]],
+
+  ["e5e5e5e5-e5e5-e5e5-e5e5-e5e5e5e5e5e5.16", 1700000000000,
+   ["e","E",
+    "e2e2e2e2-e2e2-e2e2-e2e2-e2e2e2e2e2e2.16", 51504500,-126500,
+    "e3e3e3e3-e3e3-e3e3-e3e3-e3e3e3e3e3e3.16", 51506500,-125000]],
+
+  ["e6e6e6e6-e6e6-e6e6-e6e6-e6e6e6e6e6e6.16", 1700000000000,
+   ["e","E",
+    "e1e1e1e1-e1e1-e1e1-e1e1-e1e1e1e1e1e1.16", 51506000,-129000,
+    "e3e3e3e3-e3e3-e3e3-e3e3-e3e3e3e3e3e3.16", 51506500,-125000]],
+
+  ["f2f2f2f2-f2f2-f2f2-f2f2-f2f2f2f2f2f2.16", 1700000000000,
+   ["r","E", [
+     ["e1e1e1e1-e1e1-e1e1-e1e1-e1e1e1e1e1e1.16", 51506000,-129000],
+     ["e2e2e2e2-e2e2-e2e2-e2e2-e2e2e2e2e2e2.16", 51504500,-126500],
+     ["e3e3e3e3-e3e3-e3e3-e3e3-e3e3e3e3e3e3.16", 51506500,-125000]]]],
+
+  ["a0a0a0a0-a0a0-a0a0-a0a0-a0a0a0a0a0a0.16", 1700000000000,
+   ["p","N", 51508200,-131500, 0,100,0,
+    "https://commondatastorage.googleapis.com/fake.jpg", "Neutral Point",
+    [], false, false, null, 1700000000000,
+    [null,null,null,null],
+    [null,null,null,null,null,null,null,null],
+    null, null]],
+
+  ["b0b0b0b0-b0b0-b0b0-b0b0-b0b0b0b0b0b0.16", 1700000000000,
+   ["p","N", 51504000,-130000, 0,100,0,
+    "https://commondatastorage.googleapis.com/fake.jpg", "Neutral Waypoint",
+    [], false, false, null, 1700000000000,
+    [null,null,null,null],
+    [null,null,null,null,null,null,null,null],
+    null, null]]
+]

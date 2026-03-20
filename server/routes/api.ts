@@ -20,9 +20,15 @@ router.post('/:action', (req: Request, res: Response) => {
     case 'getGameScore':
       res.json(gameScore);
       break;
-    case 'getEntities':
-      res.json(entities);
+    case 'getEntities': {
+      const tileKeys: string[] = Array.isArray(req.body?.tileKeys) ? req.body.tileKeys : [];
+      const map: Record<string, { deletedGameEntityGuids: string[]; gameEntities: unknown[] }> = {};
+      for (const key of tileKeys) {
+        map[key] = { deletedGameEntityGuids: [], gameEntities: entities };
+      }
+      res.json({ result: { map } });
       break;
+    }
     case 'getPortalDetails':
       res.json({ result: null });
       break;

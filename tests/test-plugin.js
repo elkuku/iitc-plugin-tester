@@ -12,12 +12,6 @@
     window.addHook('iitcLoaded', function () {
       document.body.setAttribute('data-iitc-fully-loaded', 'true');
       console.log('[TEST PLUGIN] iitcLoaded hook fired');
-
-      window.dialog({
-        title: 'Test Plugin',
-        html: '<p>hello world</p>',
-        id: 'test-plugin-hello',
-      });
     });
   }
 

@@ -60,6 +60,9 @@ function buildPage(): string {
 <head>
   <meta charset="utf-8">
   <title>Ingress Intel Map</title>
+  <style>
+    html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
+  </style>
 </head>
 <body>
 <script>

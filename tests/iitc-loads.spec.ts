@@ -42,17 +42,36 @@ test.describe('IITC boot', () => {
       page.locator('[data-test-plugin-loaded="true"]')
     ).toHaveCount(1);
 
-    // Wait for the "hello world" dialog opened by the test plugin
-    const dialog = page.locator('#dialog-test-plugin-hello');
-    await expect(dialog).toBeVisible();
-    await expect(dialog.locator('p')).toHaveText('hello world');
+    // Zoom into the area containing all fake portals so they appear in the screenshot
+    await page.evaluate(() => {
+      const m = (window as any).map;
+      m.setView([51.5068, -0.1278], 15);
+      m.invalidateSize();
+    });
+
+    // Wait for entities to be rendered
+    await page.waitForFunction(
+      () => Object.keys((window as any).portals ?? {}).length >= 8,
+      { timeout: 15000 }
+    );
+
+    // Wait for Leaflet to finish loading all in-viewport tiles.
+    // Poll in a loop: each invalidateSize call may add new tiles that also need loading.
+    await page.waitForFunction(() => {
+      const m = (window as any).map;
+      if (!m) return false;
+      m.invalidateSize(false);
+      const tiles = Array.from(document.querySelectorAll<HTMLImageElement>('img.leaflet-tile'));
+      return tiles.length > 0 && tiles.every((t) => t.complete && t.naturalWidth > 0);
+    }, { timeout: 15000 });
 
     // Compare the page against the stored baseline screenshot.
     // First run (or after --update-snapshots): creates tests/screenshots/iitc-loaded.png
     // Subsequent runs: fails if the page differs from the baseline.
     await expect(page).toHaveScreenshot('iitc-loaded.png', {
-      fullPage: true,
-      mask: [page.locator('#chatinput')],
+      mask: [page.locator('#chatinput time')],
+      // OSM tiles are fetched live and may vary between runs
+      maxDiffPixelRatio: 0.02,
     });
 
     await page.pause();

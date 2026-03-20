@@ -2,6 +2,7 @@ import express from 'express';
 import * as path from 'path';
 import { serveIntelPage } from './routes/intel-page';
 import apiRouter from './routes/api';
+import tilesRouter from './routes/tiles';
 
 const app = express();
 const PORT = parseInt(process.env.PORT || '3000', 10);
@@ -20,6 +21,9 @@ app.use('/iitc', express.static(iitcDir));
 
 // Serve plugins (static; primarily for debugging — plugins are also inlined by serveIntelPage)
 app.use('/plugin', express.static(process.env.IITC_PLUGINS_DIR ?? path.join(process.cwd(), 'plugins')));
+
+// OSM tile proxy (used by Playwright to redirect basemap tile requests)
+app.use('/tiles', tilesRouter);
 
 // Mock Ingress API endpoints
 app.use('/r', apiRouter);
